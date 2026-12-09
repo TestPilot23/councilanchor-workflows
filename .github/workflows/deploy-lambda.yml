@@ -35,6 +35,11 @@ on:
         type: string
         default: "1.26"
         description: "Fleet Go baseline. The job fails if go.mod's go directive is not that version and GOTOOLCHAIN=local stops Go from downloading a different toolchain. Bump this default to move the whole fleet; pass an empty string to skip the check."
+      run-tests:
+        required: false
+        type: boolean
+        default: true
+        description: "Set false when the caller already ran lint-test.yml in this run and made this deploy wait for it (needs:), so the tests are not run twice. The Go baseline check still runs, in Build."
     secrets:
       aws-role-arn:
         required: true
@@ -51,6 +56,7 @@ env:
 jobs:
   test:
     name: Test
+    if: inputs.run-tests
     runs-on: ubuntu-latest
     env:
       GOTOOLCHAIN: ${{ inputs.go-baseline != '' && 'local' || 'auto' }}
@@ -88,6 +94,8 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     needs: test
+    # Test is skipped when the caller opted out with run-tests: false; only a failure stops Build.
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
     permissions:
       id-token: write
       contents: read
@@ -95,6 +103,17 @@ jobs:
       GOTOOLCHAIN: ${{ inputs.go-baseline != '' && 'local' || 'auto' }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check Go baseline
+        if: inputs.go-baseline != ''
+        env:
+          BASELINE: ${{ inputs.go-baseline }}
+          SERVICE: ${{ inputs.service-name }}
+        run: |
+          declared=$(awk '/^go /{print $2; exit}' go.mod)
+          case "$declared" in
+            "$BASELINE"|"$BASELINE".*) ;;
+            *) echo "::error::$SERVICE: go.mod declares go $declared but the fleet baseline is $BASELINE"; exit 1 ;;
+          esac
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod

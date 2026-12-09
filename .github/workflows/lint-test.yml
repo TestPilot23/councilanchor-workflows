@@ -105,4 +105,5 @@ jobs:
             exit 1
           fi
 
-      - run: go test ./...
+      # -race, as the deploy workflow's Test job ran, so a caller can skip that job.
+      - run: go test -race ./...
