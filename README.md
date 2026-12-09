@@ -15,7 +15,8 @@ Builds and deploys a Go Lambda service.
 | `service-name` | Yes | e.g. `council`, `member` |
 | `environment` | Yes | `dev` or `prod` |
 | `aws-region` | No | Default: `us-east-1` |
-| `go-baseline` | No (default `1.26`) | Fleet Go version, set here once for every service. The Test job fails if `go.mod`'s `go` directive differs (naming the service and both versions) and `GOTOOLCHAIN=local` blocks toolchain download. Bump the default to move the fleet; an empty string skips the check. |
+| `go-baseline` | No (default `1.26`) | Fleet Go version, set here once for every service. The Test job fails if `go.mod`'s `go` directive differs (naming the service and both versions) and `GOTOOLCHAIN=local` blocks toolchain download. Bump the default to move the fleet; an empty string skips the check. The check runs in both Test and Build. |
+| `run-tests` | No (default `true`) | Set `false` when the caller already ran `lint-test.yml` in the same run and made the deploy job wait for it (`needs:`), so the tests are not run twice. Test is then skipped and Build still runs. |
 
 **Secrets:**
 
@@ -24,7 +25,7 @@ Builds and deploys a Go Lambda service.
 | `aws-role-arn` | IAM role ARN for OIDC authentication |
 
 **Pipeline stages:**
-1. Unit tests (`go test ./... -race`)
+1. Unit tests (`go test ./internal/... -race`), unless `run-tests: false`
 2. Build arm64 Lambda binary (`GOOS=linux GOARCH=arm64`)
 3. Zip and upload artifact
 4. Deploy via `aws lambda update-function-code`
