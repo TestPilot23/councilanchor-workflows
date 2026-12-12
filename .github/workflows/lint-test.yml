@@ -14,7 +14,7 @@ on:
       golangci-lint-version:
         required: false
         type: string
-        default: "v1.64.8"
+        default: "v2.14.0"
         description: "golangci-lint release to build and cache. Pinned so the cache key is stable; bump it deliberately."
     secrets:
       shared-go-deploy-key:
@@ -65,7 +65,7 @@ jobs:
           key: golangci-lint-${{ runner.os }}-${{ inputs.golangci-lint-version }}-${{ steps.go.outputs.version }}
       - name: Build golangci-lint
         if: steps.lint-bin.outputs.cache-hit != 'true'
-        run: go install github.com/golangci/golangci-lint/cmd/golangci-lint@${{ inputs.golangci-lint-version }}
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ inputs.golangci-lint-version }}
 
       # golangci-lint's own analysis cache: without it every run re-analyses all packages (~40s extra).
       # Keyed on go.sum, falling back to the newest cache for the same lint version.
