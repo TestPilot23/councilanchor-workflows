@@ -33,7 +33,7 @@ on:
       go-baseline:
         required: false
         type: string
-        default: "1.26"
+        default: "1.27"
         description: "Fleet Go baseline. The job fails if go.mod's go directive is not that version and GOTOOLCHAIN=local stops Go from downloading a different toolchain. Bump this default to move the whole fleet; pass an empty string to skip the check."
       run-tests:
         required: false
