@@ -76,9 +76,24 @@ jobs:
           key: golangci-lint-analysis-${{ runner.os }}-${{ inputs.golangci-lint-version }}-${{ hashFiles('go.sum') }}
           restore-keys: golangci-lint-analysis-${{ runner.os }}-${{ inputs.golangci-lint-version }}-
 
+      # TEMPORARY diagnostics for the CI-only "undefined: stripe (typecheck)" lint failure
+      # (council/member/notification on Go 1.27.5). Print-only; remove once the cause is fixed.
+      - name: Diagnostics (temporary)
+        continue-on-error: true
+        run: |
+          set +e
+          go version
+          go env GOTOOLCHAIN GOFLAGS GOPRIVATE GOPROXY GOMODCACHE GOCACHE GOFLAGS
+          ~/go/bin/golangci-lint --version
+          ~/go/bin/golangci-lint cache status
+          go list -m github.com/stripe/stripe-go/v87
+          go list -f '{{.Name}} {{.Dir}}' github.com/stripe/stripe-go/v87
+          go build ./... && echo "go build OK"
+
       # Only issues on lines changed by this PR/push count, so pre-existing findings on develop
       # do not block unrelated changes (same behaviour golangci-lint-action's only-new-issues had).
       - name: Lint (new issues only)
+        id: lint
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -93,6 +108,15 @@ jobs:
           fi
           git diff "$base"...HEAD > "$RUNNER_TEMP/new-issues.patch" || git diff "$base" HEAD > "$RUNNER_TEMP/new-issues.patch"
           ~/go/bin/golangci-lint run --new-from-patch="$RUNNER_TEMP/new-issues.patch" --timeout=5m
+
+      # TEMPORARY: if lint failed, retry with the analysis cache cleared and verbose output to tell a
+      # stale-cache problem from a real typecheck problem. The job still fails (the Lint step above did).
+      - name: Lint retry without cache (temporary)
+        if: failure() && steps.lint.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          ~/go/bin/golangci-lint cache clean
+          ~/go/bin/golangci-lint run -v --timeout=5m ./... 2>&1 | tail -60
 
       - run: go vet ./...
 
